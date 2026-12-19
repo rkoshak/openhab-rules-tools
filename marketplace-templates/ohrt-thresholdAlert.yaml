@@ -1143,7 +1143,7 @@ ruleTemplates:
                     procEvent(name, stateToValue(state));
                   }
                   break;
-                case 'SystemStartlevelTrigger':
+                case 'StartlevelEvent':
                   console.info('Startup trigger in item-event path; running restore and reconcile.');
                   init(true);
                   restoreAndReconcile();
