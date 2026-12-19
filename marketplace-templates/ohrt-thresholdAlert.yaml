@@ -130,11 +130,11 @@ ruleTemplates:
         config:
           groupName: "{{group}}"
         type: core.GroupStateChangeTrigger
-      - id: system_startlevel_50
-        label: System Start Level 50 reached
+      - id: system_startlevel_70
+        label: System Start Level 70 reached
         description: Runs during startup to restart timers based on Item's restored states.
         config:
-          startlevel: 50
+          startlevel: 70
         type: core.SystemStartlevelTrigger
     actions:
       - id: determine_threaholds_and_alert
