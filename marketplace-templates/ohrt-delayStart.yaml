@@ -6,7 +6,7 @@ ruleTemplates:
     description: Disables rules at the earliest opportunity and reenables them once OH has started with a delay.
     tags:
       - OHRT
-      - Version_1.0
+      - Version_1.1
     configDescriptions:
       rules:
         label: Rules
@@ -15,11 +15,27 @@ ruleTemplates:
         context: rule
         required: true
         multiple: true
+      restoreLevel:
+        label: Restore Start Level
+        description: Start level to re-enable the rules
+        type: INTEGER
+        limitToOptions: true
+        options:
+          - label: "50 - Rule engine started"
+            value: 50
+          - label: "70 - User interface started"
+            value: 70
+          - label: "80 - Things initialized"
+            value: 80
+          - label: "100 - Startup complete"
+            value:  100
+        defaultValue: 100
+        required: false
       pause:
         label: Reenable Delay
-        description: How long after the second trigger to wait before reenabling the rules, ISO8601 duration format. Defaults to reenable them immediately.
+        description: How long after the restore trigger to wait before reenabling the rules, ISO8601 duration format. Defaults to reenable them immediately.
         type: TEXT
-        defaultValue: ''
+        defaultValue: 'PT0S'
         required: false
     triggers:
       - id: start_level_40
@@ -29,10 +45,10 @@ ruleTemplates:
           startlevel: 40
         type: core.SystemStartlevelTrigger
       - id: start_level_100
-        label: Start Level 100
-        description: Start Level 100, startup complete.
+        label: "Start Level restoreLevel"
+        description: Selected Restore Start Level
         configuration:
-          startlevel: 100
+          startlevel: "{{restoreLevel}}"
         type: core.SystemStartlevelTrigger
     actions:
       - id: delay_rules
@@ -54,11 +70,18 @@ ruleTemplates:
             // Props
             const disabledRules = '{{rules}}'.replace('[','').replace(']', '').split(', ');
             const delay = '{{pause}}';
+            try {
+              time.toZDT(delay);
+            }
+            catch(e) {
+              console.error(delay + ' is not a valid ISO8601 formatted duration string.');
+              return;
+            }
 
-            const alreadyCalled = event.payload.startlevel == 100;
-            const timerTime = (alreadyCalled) ? delay : 0; // run immediately at start level 40 the rule, delay for 100.
-            const activity = (alreadyCalled) ? 'enabling' : 'disabling'; // disable at start level 40 and enable at start level 100.
-            const when = (alreadyCalled) ? 'after ' + delay : 'immediately'; // disable immediately at start level 40, delay enabling at start level 100.
+            const alreadyCalled = event.payload.startlevel >= {{restoreLevel}}; // >= because when rule initialed after startup level will be 100
+            const timerTime = (alreadyCalled) ? delay : 0; // run immediately at start level 40 the rule, delay for {{restoreLevel}}.
+            const activity = (alreadyCalled) ? 'enabling' : 'disabling'; // disable at start level 40 and enable at start level {{restoreLevel}}.
+            const when = (alreadyCalled) ? 'after ' + delay : 'immediately'; // disable immediately at start level 40, delay enabling at start level {{restoreLevel}}.
 
             console.info('Delayed Start triggered, ' + activity + ' rules ' + when);
 
