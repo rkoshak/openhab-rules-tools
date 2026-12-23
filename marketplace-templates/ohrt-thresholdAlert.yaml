@@ -6,7 +6,7 @@ ruleTemplates:
     description: Triggers on a change to a member of a Group. If the new state meets a user defined criteria, an alert rule is called. When exiting an alert state, an end alert rule is called. Running this rule manually will validate the configuration.
     tags:
       - OHRT
-      - Version_1.10
+      - Version_1.11
     configDescriptions:
       group:
         label: Triggering Group
@@ -229,13 +229,14 @@ ruleTemplates:
             * @return {boolean} true if current is an alerting state
             */
             function isAlertingState(currState, record) {
+              console.loggerName = loggerBase + "." + record.name;
               let calc = currState + ' ' + record.operator + ' ' + record.threshold;
               if(record.invert) calc = '!(' + calc + ')';
-              console.debug('Checking if we are in the alerting state: ' + calc);
+              console.debug('Checking if we are in the alerting state for ' + record.name + ': ' + calc);
 
               let rval = record.compare(currState, record.threshold);
               rval = (record.invert) ? !rval : rval;
-              console.debug('Result is ' + rval);
+              console.debug('Result is alerting == ' + rval);
               return rval;
             }
 
@@ -385,15 +386,16 @@ ruleTemplates:
                 console.debug('Calling the initial alert rule for ' + record.name);
                 record.initAlertTimer = LoopingTimer();
                 record.initAlertTimer.loop(() => {
+                  console.loggerName = loggerBase + '.' + record.name;
                   console.debug('Calling init alert rule for ' + record.name);
                   callRule(state, record.initAlertRule, false, true, record);
                   record.initAlertTimer = null;
                   return null;
-                }, generateAlertTime(time.toZDT(), record.dndStart, record.dndEnd));
+                }, generateAlertTime(time.toZDT(), record.dndStart, record.dndEnd), 'initAlertLT.'+record.name);
                 // Create the alert timer
                 console.debug('Creating looping alert timer for ' + record.name + ' at ' + timeout);
                 record.alertTimer = LoopingTimer();
-                record.alertTimer.loop(sendAlertGenerator(record.name), timeout);
+                record.alertTimer.loop(sendAlertGenerator(record.name), timeout, 'alertLT.'+record.name);
               }
               // Reschedule the alert timer
               else if(record.alertTimer !== null && record.reschedule) {
@@ -488,7 +490,7 @@ ruleTemplates:
                     saveRecord(record);
                     record.endAlertTimer = null;
                     return null;
-                  },scheduleTime);
+                  },scheduleTime, 'endAlertLT.'+record.name);
                 }
                 else {
                   record.endAlertTimer.timer.reschedule(scheduleTime);
@@ -631,14 +633,10 @@ ruleTemplates:
                                     initAlertTimer: null,
                                     alerted: false };
                 }
+                console.loggerName = loggerBase+'.'+name;
                 loadRecord(records[name]);
                 const raw = '' + items[name].state;
-                if(raw !== 'NULL' && raw !== 'UNDEF') {
-                  procEvent(name, stateToValue(items[name].state));
-                }
-                else {
-                  console.debug(name + ' has no usable state yet; deferring to its next event.');
-                }
+                procEvent(name, stateToValue(items[name].state));
               });
             }
 
@@ -697,7 +695,7 @@ ruleTemplates:
             * @param {string|float|Quantity} state the Item's current state
             */
             function procEvent(name, state) {
-
+              console.loggerName = loggerBase+'.'+name;
               console.debug('Processing state ' + state + ' from ' + name);
               const records = cache.private.get('records', () => { return {}; });
 
@@ -1138,7 +1136,6 @@ ruleTemplates:
                 case 'ItemStateUpdatedEvent':
                 case 'ItemStateChangedEvent':
                   if(name !== undefined && state !== null) {
-                    console.loggerName = loggerBase+'.'+name;
                     console.debug('Processing an Item event');
                     procEvent(name, stateToValue(state));
                   }
